@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SpamShield · Détecteur de SMS frauduleux</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #121a2e;
+      --border: #22304d;
+      --text: #e6edf7;
+      --muted: #8b9ab8;
+      --accent: #22d3ee;
+      --danger: #ef4444;
+      --safe: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; color: var(--text);
+      font-family: "Segoe UI", system-ui, Arial, sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(34,211,238,.12), transparent 40%),
+        radial-gradient(circle at 85% 90%, rgba(99,102,241,.12), transparent 40%),
+        var(--bg);
+    }
+    .wrap { max-width: 640px; margin: 0 auto; padding: 32px 16px 48px; }
+
+    header { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
+    .logo {
+      width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center;
+      background: rgba(34,211,238,.12); border: 1px solid rgba(34,211,238,.4);
+    }
+    .logo svg { width: 26px; height: 26px; stroke: var(--accent); fill: none; stroke-width: 2; }
+    h1 { margin: 0; font-size: 1.4rem; letter-spacing: .5px; }
+    .sub { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px;
+    }
+    label { display: block; font-size: .8rem; color: var(--muted); letter-spacing: 1px;
+            text-transform: uppercase; margin-bottom: 8px; }
+    textarea {
+      width: 100%; height: 130px; resize: vertical; padding: 12px; font-size: 1rem;
+      color: var(--text); background: #0d1527; border: 1px solid var(--border);
+      border-radius: 10px; font-family: Consolas, "Courier New", monospace;
+    }
+    textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; align-items: center; }
+    .chips span { color: var(--muted); font-size: .8rem; }
+    .chip {
+      background: transparent; color: var(--accent); border: 1px solid var(--border);
+      border-radius: 999px; padding: 5px 12px; font-size: .8rem; cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); background: rgba(34,211,238,.08); }
+
+    .btn {
+      width: 100%; padding: 12px; font-size: 1rem; font-weight: 600; cursor: pointer;
+      color: #05212a; background: var(--accent); border: 0; border-radius: 10px;
+    }
+    .btn:hover { filter: brightness(1.1); }
+
+    .result { margin-top: 20px; border-radius: 14px; padding: 20px; border: 1px solid; }
+    .result.spam { background: rgba(239,68,68,.08); border-color: rgba(239,68,68,.5); }
+    .result.ham  { background: rgba(34,197,94,.08);  border-color: rgba(34,197,94,.5); }
+    .verdict { display: flex; align-items: center; gap: 10px; font-size: 1.2rem; font-weight: 700; }
+    .spam .verdict { color: var(--danger); }
+    .ham  .verdict { color: var(--safe); }
+    .desc { margin: 6px 0 16px; color: var(--muted); font-size: .92rem; }
+
+    .gauge { position: relative; height: 12px; background: #0d1527; border-radius: 999px;
+             border: 1px solid var(--border); overflow: visible; }
+    .fill { height: 100%; border-radius: 999px; }
+    .spam .fill { background: var(--danger); }
+    .ham  .fill { background: var(--safe); }
+    .tick { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--text); }
+    .tick-label { position: absolute; top: 18px; transform: translateX(-50%);
+                  font-size: .7rem; color: var(--muted); white-space: nowrap; }
+    .score { margin-top: 34px; display: flex; justify-content: space-between;
+             font-size: .85rem; color: var(--muted); }
+    .score b { color: var(--text); }
+
+    .info { margin-top: 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+            padding: 10px; text-align: center; }
+    .stat b { display: block; color: var(--accent); font-size: 1rem; }
+    .stat span { font-size: .72rem; color: var(--muted); }
+
+    .note { margin-top: 20px; font-size: .8rem; color: var(--muted); line-height: 1.5; }
+    footer { margin-top: 28px; text-align: center; font-size: .75rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">
+        <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+      </div>
+      <div>
+        <h1>SpamShield</h1>
+        <p class="sub">Détection de SMS frauduleux par apprentissage automatique</p>
+      </div>
+    </header>
+
+    <div class="card">
+      <form method="post">
+        <label for="message">Message à analyser</label>
+        <textarea id="message" name="message" required
+                  placeholder="Collez un SMS ici (en anglais)...">{{ message }}</textarea>
+
+        <div class="chips">
+          <span>Exemples :</span>
+          <button type="button" class="chip"
+                  data-text="Congratulations! You have won a free prize, click here now">Faux gain</button>
+          <button type="button" class="chip"
+                  data-text="URGENT! Call this number to claim your cash reward">Urgence</button>
+          <button type="button" class="chip"
+                  data-text="Hey, are we still meeting tomorrow at 6pm?">Message normal</button>
+        </div>
+
+        <button type="submit" class="btn">Analyser le message</button>
+      </form>
+    </div>
+
+    {% if resultat %}
+      <div class="result {{ 'spam' if resultat.spam else 'ham' }}">
+                {% if resultat.traduit %}
+          <p class="desc">Traduction analysée : <i>{{ resultat.traduit }}</i></p>
+        {% endif %}
+        {% if not resultat.fiable %}
+          <div style="background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.6);
+                      color: #fbbf24; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px;
+                      font-size: .9rem;">
+            ⚠ Analyse peu fiable : seulement {{ resultat.couv }} % des mots sont connus du modèle
+            (entraîné sur de l’anglais). Ne vous fiez pas à ce résultat.
+          </div>
+        {% endif %}
+        {% if resultat.spam %}
+          <div class="verdict">⚠ Message suspect (SPAM)</div>
+          <p class="desc">Ce message ressemble aux SMS frauduleux vus pendant l’entraînement. Ne cliquez sur aucun lien et ne rappelez aucun numéro.</p>
+        {% else %}
+          <div class="verdict">✓ Message légitime</div>
+          <p class="desc">Aucun indice de fraude détecté par le modèle. Restez tout de même prudent(e).</p>
+        {% endif %}
+
+        <div class="gauge">
+          <div class="fill" style="width: {{ resultat.proba }}%"></div>
+          <div class="tick" style="left: {{ seuil }}%"></div>
+          <div class="tick-label" style="left: {{ seuil }}%">seuil {{ seuil }} %</div>
+        </div>
+        <div class="score">
+          <span>Probabilité de spam : <b>{{ resultat.proba }} %</b></span>
+          <span>Décision à partir de <b>{{ seuil }} %</b></span>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="info">
+      <div class="stat"><b>TF-IDF</b><span>représentation du texte</span></div>

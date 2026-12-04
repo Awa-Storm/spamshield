@@ -1,0 +1,5 @@
+flask
+gunicorn
+joblib
+scikit-learn==1.6.1
+deep-translator
